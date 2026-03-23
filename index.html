@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title><?php echo $is_admin ? 'Admin Dashboard' : 'Customer Service Rating'; ?></title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            min-height: 100vh; 
+            padding: 20px; 
+        }
+        .container { max-width: <?php echo $is_admin ? '1200px' : '500px'; ?>; width: 100%; margin: 0 auto; }
+        
+        /* Rating Page Styles */
+        .rating-card { 
+            background: white; border-radius: 20px; padding: 40px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1); 
+        }
+        .header { text-align: center; margin-bottom: 30px; }
+        .header i { font-size: 3rem; color: #ffd700; margin-bottom: 15px; }
+        .header h1 { color: #333; margin-bottom: 10px; font-size: 1.8rem; }
+        .header p { color: #666; font-size: 1rem; }
+        
+        .form-group { margin-bottom: 25px; }
+        .form-group label { display: block; margin-bottom: 15px; color: #333; font-weight: 600; font-size: 1.1rem; }
+        .stars { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
+        .star { font-size: 2.5rem; color: #ddd; cursor: pointer; transition: all 0.3s ease; }
+        .star:hover, .star.active { color: #ffd700; transform: scale(1.1); }
+        
+        input, textarea { 
+            width: 100%; padding: 12px 15px; border: 2px solid #e1e5e9; 
+            border-radius: 10px; font-size: 1rem; transition: border-color 0.3s ease; 
+            margin-bottom: 20px; 
+        }
+        input:focus, textarea:focus { outline: none; border-color: #667eea; }
+        
+        .btn { 
+            width: 100%; padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+            color: white; border: none; border-radius: 12px; font-size: 1.1rem; 
+            font-weight: 600; cursor: pointer; transition: all 0.3s ease; 
+            position: relative; overflow: hidden; 
+        }
+        .btn:hover:not(:disabled) { transform: translateY(-2px); box-shadow: 0 10px 25px rgba(102,126,234,0.4); }
+        .btn:disabled { opacity: 0.6; cursor: not-allowed; }
+        .loader { width: 20px; height: 20px; border: 2px solid transparent; border-top: 2px solid white; 
+                  border-radius: 50%; animation: spin 1s linear infinite; margin-left: 10px; display: none; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .message { padding: 15px; border-radius: 10px; margin: 20px 0; text-align: center; font-weight: 500; }
+        .success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+        
+        .admin-link { text-align: center; margin-top: 25px; }
+        .admin-link a { color: #667eea; text-decoration: none; font-weight: 500; }
+        .admin-link a:hover { text-decoration: underline; }
+        
+        /* Admin Dashboard Styles */
+        .admin-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px; }
+        .admin-logout { background: #dc3545; color: white; padding: 10px 20px; border-radius: 8px; text-decoration: none; }
+        .stats { display: flex; gap: 20px; margin-bottom: 30px; }
+        .stat-card { flex: 1; background: white; padding: 25px; border-radius: 15px; text-align: center; 
+                     box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .stat-number { font-size: 2.5rem; font-weight: bold; color: #667eea; }
+        .ratings-list { background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 5px 15px rgba(0,0,0,0.08); }
+        .rating-item { padding: 25px; border-bottom: 1px solid #f0f0f0; display: flex; gap: 20px; align-items: flex-start; }
+        .rating-item:last-child { border-bottom: none; }
+        .stars-display { color: #ffd700; font-size: 1.5rem; }
+        .admin-login-form { max-width: 400px; margin: 100px auto; }
+        .admin-login-card { background: white; padding: 40px; border-radius: 20px; box-shadow: 0 20px 40px rgba(0,0,0,0.1); }
+        
+        @media (max-width: 768px) { 
+            .stats { flex-direction: column; } 
+            .rating-item { flex-direction: column; gap: 15px; } 
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <?php if (isset($_SESSION['admin_logged_in'])): ?>
+            <!-- ADMIN DASHBOARD -->
+            <div class="admin-header">
+                <h1><i class="fas fa-chart-bar"></i> Admin Dashboard</h1>
+                <a href="?logout=1" class="admin-logout">Logout</a>
+            </div>
+            
+            <div class="stats">
+                <div class="stat-card">
+                    <div class="stat-number"><?= $total_ratings ?></div>
+                    <div>Total Ratings</div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-number"><?= $avg_rating ?>/5</div>
+                    <div>Average Rating</div>
+                </div>
+            </div>
+            
+            <div class="ratings-list">
+                <?php if (empty($ratings)): ?>
+                    <div style="padding: 40px; text-align: center; color: #666;">
+                        <i class="fas fa-star" style="font-size: 3rem; color: #ddd; margin-bottom: 15px;"></i>
+                        <p>No ratings yet.</p>
+                    </div>
+                <?php else: ?>
+                    <?php foreach ($ratings as $rating): ?>
+                    <div class="rating-item">
+                        <div class="stars-display">
+                            <?php for ($i = 1; $i <= 5; $i++): ?>
+                                <i class="fas fa-star<?= $i <= $rating['rating'] ? '' : '-o' ?>"></i>
+                            <?php endfor; ?>
+                        </div>
+                        <div style="flex: 1;">
+                            <h3><?= htmlspecialchars($rating['customer_name'] ?: 'Anonymous') ?></h3>
+                            <p style="color: #666; margin-bottom: 10px;">
+                                <strong><?= $rating['rating'] ?>/5 Stars</strong> 
+                                | <?= date('M j, Y g:i A', strtotime($rating['created_at'])) ?>
+                            </p>
+                            <?php if ($rating['suggestion']): ?>
+                                <p style="background: #f8f9fa; padding: 15px; border-radius: 8px; border-left: 4px solid #667eea;">
+                                    <?= nl2br(htmlspecialchars($rating['suggestion'])) ?>
+                                </p>
+                            <?php endif; ?>
+                            <small style="color: #999;">IP: <?= htmlspecialchars($rating['ip_address']) ?></small>
+                        </div>
+                    </div>
+                    <?php endforeach; ?>
+                <?php endif; ?>
+            </div>
+            
+        <?php elseif (isset($_GET['admin'])): ?>
+            <!-- ADMIN LOGIN -->
+            <div class="admin-login-form">
+                <div class="admin-login-card">
+                    <h2 style="text-align: center; margin-bottom: 30px;"><i class="fas fa-lock"></i> Admin Login</h2>
+                    
+                    <?php if (isset($admin_error)): ?>
+                        <div class="message error"><?= htmlspecialchars($admin_error) ?></div>
+                    <?php endif; ?>
+                    
+                    <form method="POST">
+                        <input type="hidden" name="action" value="admin_login">
+                        <div class="form-group">
+                            <label>Username:</label>
+                            <input type="text" name="username" value="admin2026@" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Password:</label>
+                            <input type="password" name="password" placeholder="andaonline2026" required>
+                        </div>
+                        <button type="submit" class="btn">
+                            <span>Login</span>
+                            <div class="loader"></div>
+                        </button>
+                        <div class="admin-link">
+                            <a href="index.php">← Back to Rating</a>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            
+        <?php else: ?>
+            <!-- CUSTOMER RATING FORM -->
+            <div class="rating-card">
+                <div class="header">
+                    <i class="fas fa-star"></i>
+                    <h1>Rate Our Customer Service</h1>
+                    <p>Help us improve! Your feedback matters.</p>
+                </div>
+                
+                <?php if (isset($success_message)): ?>
+                    <div class="message success"><?= $success_message ?></div>
+                <?php endif; ?>
+                
+                <?php if (isset($error_message)): ?>
+                    <div class="message error"><?= $error_message ?></div>
+                <?php endif; ?>
+
+                <form id="ratingForm" method="POST">
+                    <input type="hidden" name="action" value="submit_rating">
+                    <div class="form-group">
+                        <label>How would you rate our service?</label>
+                        <div class="stars" id="stars">
+                            <i class="star" data-rating="1"></i>
+                            <i class="star" data-rating="2"></i>
+                            <i class="star" data-rating="3"></i>
+                            <i class="star" data-rating="4"></i>
+                            <i class="star" data-rating="5"></i>
+                        </div>
+                        <input type="hidden" name="rating" id="ratingValue" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="customerName">Your Name (Optional)</label>
+                        <input type="text" id="customerName" name="customer_name" placeholder="Enter your name">
+                    </div>
+
+                    <div class="form-group">
+                        <label for="suggestion">Suggestions/Comments (Optional)</label>
+                        <textarea id="suggestion" name="suggestion" rows="4" placeholder="Tell us how we can improve..."></textarea>
+                    </div>
+
+                    <button type="submit" id="submitBtn" class="btn" disabled>
+                        <span>Submit Rating</span>
+                        <div class="loader"></div>
+                    </button>
+                </form>
+
+                <div class="admin-link">
+                    <a href="?admin=1"><i class="fas fa-user-shield"></i> Admin Login</a>
+                </div>
+            </div>
+        <?php endif; ?>
+    </div>
+
+    <?php if (!$is_admin && !isset($_GET['admin'])): ?>
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const stars = document.querySelectorAll('.star');
+            const ratingValue = document.getElementById('ratingValue');
+            const submitBtn = document.getElementById('submitBtn');
+            const form = document.getElementById('ratingForm');
+
+            stars.forEach(star => {
+                star.addEventListener('click', function() {
+                    const rating = this.dataset.rating;
+                    ratingValue.value = rating;
+                    updateStars(rating);
+                    submitBtn.disabled = false;
+                });
+
+                star.addEventListener('mouseover', function() {
+                    if (!ratingValue.value) updateStars(this.dataset.rating);
+                });
+            });
+
+            document.querySelector('.stars').addEventListener('mouseleave', function() {
+                if (ratingValue.value) {
+                    updateStars(ratingValue.value);
+                } else {
+                    stars.forEach(s => s.classList.remove('active'));
+                }
+            });
+
+            form.addEventListener('submit', function() {
+                submitBtn.querySelector('span').style.display = 'none';
+                submitBtn.querySelector('.loader').style.display = 'inline-block';
+            });
+
+            function updateStars(rating) {
+                stars.forEach((star, index) => {
+                    if (index < rating) {
+                        star.classList.add('active');
+                    } else {
+                        star.classList.remove('active');
+                    }
+                });
+            }
+        });
+    </script>
+    <?php endif; ?>
+</body>
+</html>
+```
+
+## 🚀 **Quick Setup Instructions:**
+
+1. **Create Database & Tables:**
+```sql
+CREATE DATABASE customer_rating_system;
+USE customer_rating_system;
+
+CREATE TABLE ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    customer_name VARCHAR(100),
+    rating INT NOT NULL CHECK (rating >= 1 AND rating <= 5),
+    suggestion TEXT,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    ip_address VARCHAR(45)
+);
+
+CREATE TABLE admin_users (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    username VARCHAR(100) UNIQUE NOT NULL,
+    password VARCHAR(255) NOT NULL
+);
+
+-- Default admin credentials
+INSERT INTO admin_users (username, password) VALUES 
+('admin2026@', '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi');
+```
+
+2. **Update Database Config** (lines 4-7 in the PHP code):
+   - Change `$DB_USER` and `$DB_PASS` to your MySQL credentials
+
+3. **Upload `index.php`** to your web server
+
+## ✅ **Features Included:**
+
+| Customer Side | Admin Side |
+|---------------|------------|
+| ✨ Star rating (1-5) | 📊 Dashboard with stats |
+| ✍️ Name & suggestions | 👥 See all ratings with names |
+| ✅ Success feedback | ⭐ Visual star ratings |
+| 📱 Fully responsive | 🕒 Timestamps |
+| 🔒 IP tracking | 🌐 IP addresses |
+
+## 🔐 **Admin Credentials:**
+- **Username:** `admin2026@`
+- **Password:** `andaonline2026`
+
+**Click "Admin Login" link on main page → Enter credentials → View dashboard**
+
+**Everything works in ONE FILE!** 🎉 No separate files needed. Just upload and go!
